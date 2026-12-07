@@ -21,9 +21,10 @@ import {
 interface CertificateModalProps {
   award: AwardItem | null;
   onClose: () => void;
+  isOwnerMode?: boolean;
 }
 
-export const CertificateModal: React.FC<CertificateModalProps> = ({ award, onClose }) => {
+export const CertificateModal: React.FC<CertificateModalProps> = ({ award, onClose, isOwnerMode = false }) => {
   const [activeCertIndex, setActiveCertIndex] = useState(0);
   const [currentPhoto, setCurrentPhoto] = useState<string | null>(null);
   const [fullscreenZoom, setFullscreenZoom] = useState(false);
@@ -210,25 +211,29 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({ award, onClo
                       <Download className="w-3.5 h-3.5 text-[#ea580c]" />
                       <span>Download</span>
                     </a>
-                    <button
-                      onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#262b37] hover:bg-[#374151] text-white text-xs font-medium transition-colors cursor-pointer"
-                    >
-                      <Upload className="w-3.5 h-3.5 text-[#ea580c]" />
-                      <span>Replace</span>
-                    </button>
-                    <button
-                      onClick={handleRemovePhoto}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 text-xs font-medium transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Remove</span>
-                    </button>
+                    {isOwnerMode && (
+                      <>
+                        <button
+                          onClick={() => fileInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#262b37] hover:bg-[#374151] text-white text-xs font-medium transition-colors cursor-pointer"
+                        >
+                          <Upload className="w-3.5 h-3.5 text-[#ea580c]" />
+                          <span>Replace</span>
+                        </button>
+                        <button
+                          onClick={handleRemovePhoto}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 text-xs font-medium transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Remove</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
-            ) : (
-              /* No photo attached yet: upload prompt */
+            ) : isOwnerMode ? (
+              /* Owner Mode: upload prompt */
               <div
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -270,6 +275,45 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({ award, onClo
                 <span className="text-[11px] font-mono text-[#6b7280] block">
                   or drag and drop your photo directly here
                 </span>
+              </div>
+            ) : (
+              /* Visitor Mode: Formal Academic Credential Plaque (Read-only, no upload UI) */
+              <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-[#1c202a] to-[#12141a] border border-[#262b37] relative overflow-hidden text-center space-y-5 shadow-xl">
+                <div className="w-16 h-16 rounded-2xl bg-[#ea580c]/10 text-[#ea580c] flex items-center justify-center mx-auto border border-[#ea580c]/30 shadow-inner">
+                  <Award className="w-8 h-8" />
+                </div>
+
+                <div className="space-y-2 max-w-lg mx-auto">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-[#ea580c] px-2.5 py-1 rounded bg-[#ea580c]/10 border border-[#ea580c]/20 inline-block font-mono">
+                    {award.tag} • Verified Academic Record
+                  </span>
+                  <h4 className="font-condensed text-2xl sm:text-3xl font-bold uppercase text-white tracking-wide leading-snug">
+                    {currentCert?.label || award.title}
+                  </h4>
+                  <p className="text-xs text-[#9ca3af]">
+                    Conferred to <span className="text-white font-semibold">Adyaan Singh</span>
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md mx-auto pt-2 text-left">
+                  <div className="p-3 rounded-xl bg-[#0d0f13] border border-[#262b37]">
+                    <span className="text-[10px] font-mono uppercase text-[#6b7280] block">Issuing Authority</span>
+                    <span className="text-xs font-medium text-white line-clamp-2 mt-0.5">
+                      {currentCert?.issuingBody || 'Academic & Research Competition Board'}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#0d0f13] border border-[#262b37]">
+                    <span className="text-[10px] font-mono uppercase text-[#6b7280] block">Conferral Period</span>
+                    <span className="text-xs font-medium text-white line-clamp-1 mt-0.5">
+                      {currentCert?.date || 'Academic Session'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="pt-2 text-xs font-mono text-emerald-400 flex items-center justify-center gap-1.5">
+                  <CheckCircle className="w-4 h-4" />
+                  <span>Archived in Official Springdales Institutional Record</span>
+                </div>
               </div>
             )}
 

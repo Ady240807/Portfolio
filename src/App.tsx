@@ -42,6 +42,10 @@ import {
   Image as ImageIcon,
   Trash2,
   X,
+  Lock,
+  Key,
+  Cpu,
+  ShieldCheck,
 } from 'lucide-react';
 
 export default function App() {
@@ -119,6 +123,60 @@ export default function App() {
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  // Owner mode state (defaults to false for all external visitors)
+  const [isOwnerMode, setIsOwnerMode] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('adyaan_portfolio_owner_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [showOwnerLoginModal, setShowOwnerLoginModal] = useState<boolean>(false);
+  const [ownerPasscodeInput, setOwnerPasscodeInput] = useState<string>('');
+  const [ownerPasscodeError, setOwnerPasscodeError] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('owner') === 'true' || params.get('admin') === 'true' || params.get('edit') === 'true') {
+        setShowOwnerLoginModal(true);
+      }
+    } catch {}
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Secret owner shortcut: Ctrl+Shift+O or Cmd+Shift+O
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'O' || e.key === 'o')) {
+        e.preventDefault();
+        setShowOwnerLoginModal((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const handleUnlockOwnerMode = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = ownerPasscodeInput.trim().toLowerCase();
+    if (clean === 'adyaan2026' || clean === 'adyaan' || clean === 'singhadyaan') {
+      setIsOwnerMode(true);
+      try {
+        sessionStorage.setItem('adyaan_portfolio_owner_mode', 'true');
+      } catch {}
+      setShowOwnerLoginModal(false);
+      setOwnerPasscodeInput('');
+      setOwnerPasscodeError(null);
+    } else {
+      setOwnerPasscodeError('Incorrect passcode. Please try again.');
+    }
+  };
+
+  const handleExitOwnerMode = () => {
+    setIsOwnerMode(false);
+    try {
+      sessionStorage.removeItem('adyaan_portfolio_owner_mode');
+    } catch {}
+  };
 
   const [, setCertUpdateTick] = useState(0);
   const batchFileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -269,6 +327,24 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#0f1115] text-[#e5e7eb] font-sans selection:bg-[#ea580c] selection:text-white flex flex-col">
+      {/* Owner Mode Status Banner */}
+      {isOwnerMode && (
+        <div className="sticky top-0 z-50 bg-gradient-to-r from-amber-600 via-[#ea580c] to-amber-700 text-white text-xs font-semibold py-2.5 px-4 shadow-xl flex items-center justify-between gap-3 border-b border-amber-400/40">
+          <div className="flex items-center gap-2">
+            <Lock className="w-4 h-4 text-amber-200" />
+            <span>
+              <strong>Owner Edit Mode Active</strong> — Project customization, certificate uploads, and document attachment tools are enabled.
+            </span>
+          </div>
+          <button
+            onClick={handleExitOwnerMode}
+            className="px-3 py-1 rounded-lg bg-black/50 hover:bg-black/75 text-white text-[11px] font-mono uppercase tracking-wider transition-colors cursor-pointer shrink-0 border border-white/20"
+          >
+            Exit / Lock Owner Mode
+          </button>
+        </div>
+      )}
+
       {/* Sticky Top Navbar with "Currently" strip */}
       <Navbar activeSection={activeSection} />
 
@@ -456,7 +532,9 @@ export default function App() {
                 </h2>
               </div>
               <p className="text-xs text-[#9ca3af]">
-                Click any project card to view full details, edit content, and upload photos &amp; documents
+                {isOwnerMode
+                  ? 'Click any project card to view full details, edit content, and upload photos & documents'
+                  : 'Explore technical architecture, system components, research inquiry, and documentation'}
               </p>
             </div>
           </div>
@@ -477,7 +555,11 @@ export default function App() {
               const projectBrief = customDetails?.brief || project.brief;
 
               const mediaList = projectMediaMap[project.id] || [];
-              const uploadedPhotos = mediaList.filter((m) => m.type === 'photo');
+              const uploadedPhotos = mediaList
+                .filter((m) => m.type === 'photo')
+                .filter((m) => {
+                  return !/block|circuit\s*diagram/i.test(m.title + ' ' + (m.caption || '')) && m.id !== 'aqi-build';
+                });
               const uploadedDocs = mediaList.filter((m) => m.type === 'document');
 
               return (
@@ -492,7 +574,7 @@ export default function App() {
                         <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${badgeBg}`}>
                           {project.type}
                         </span>
-                        {customDetails && (
+                        {customDetails && isOwnerMode && (
                           <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400">
                             Edited
                           </span>
@@ -514,7 +596,7 @@ export default function App() {
                       </p>
                     </div>
 
-                    {/* Image slot: display user-uploaded photo if available, or clean upload trigger */}
+                    {/* Image slot: display user-uploaded photo if available, or clean view */}
                     <div className="pt-2">
                       {uploadedPhotos.length > 0 && uploadedPhotos[0].dataUrl ? (
                         <div className="relative rounded-xl overflow-hidden border border-[#262b37] bg-black aspect-[16/9] flex items-center justify-center group-hover:border-[#ea580c]/50 transition-colors shadow-inner">
@@ -534,7 +616,7 @@ export default function App() {
                             </div>
                           )}
                         </div>
-                      ) : (
+                      ) : isOwnerMode ? (
                         <div className="py-4 px-3.5 rounded-xl bg-[#12141a] border border-dashed border-[#262b37] group-hover:border-[#ea580c]/40 transition-colors flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-xs text-[#9ca3af]">
                             <div className="w-7 h-7 rounded-lg bg-[#1c202a] text-[#ea580c] flex items-center justify-center shrink-0">
@@ -552,6 +634,22 @@ export default function App() {
                             </span>
                           )}
                         </div>
+                      ) : (
+                        <div className="py-3 px-3.5 rounded-xl bg-[#12141a] border border-[#262b37] flex items-center justify-between gap-2 shadow-inner">
+                          <div className="flex items-center gap-2 text-xs text-[#9ca3af]">
+                            <div className="w-7 h-7 rounded-lg bg-[#1c202a] text-[#ea580c] flex items-center justify-center shrink-0">
+                              {isGreen ? (
+                                <Sprout className="w-3.5 h-3.5 text-[#10b981]" />
+                              ) : (
+                                <Cpu className="w-3.5 h-3.5 text-[#ea580c]" />
+                              )}
+                            </div>
+                            <span className="font-medium text-white/90">System Architecture &amp; Hardware</span>
+                          </div>
+                          <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[#1c202a] text-[#9ca3af] border border-[#262b37]">
+                            Specs &amp; Flow
+                          </span>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -563,15 +661,20 @@ export default function App() {
                           <Check className="w-3 h-3" />
                           <span>{uploadedPhotos.length} Photos • {uploadedDocs.length} Docs</span>
                         </span>
-                      ) : (
+                      ) : isOwnerMode ? (
                         <span className="flex items-center gap-1 text-[#9ca3af]">
                           <Plus className="w-3 h-3 text-[#ea580c]" />
                           <span>Attach media</span>
                         </span>
+                      ) : (
+                        <span className="flex items-center gap-1 text-[#9ca3af]">
+                          <Layers className="w-3 h-3 text-[#9ca3af]" />
+                          <span>Documented System</span>
+                        </span>
                       )}
                     </div>
                     <span className={`text-xs font-semibold uppercase tracking-wider flex items-center gap-1 ${actionText}`}>
-                      <span>View &amp; Edit</span>
+                      <span>{isOwnerMode ? 'View & Edit' : 'View Details'}</span>
                       <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                     </span>
                   </div>
@@ -593,36 +696,40 @@ export default function App() {
                   Awards &amp; Certificates
                 </h2>
                 <p className="text-xs text-[#9ca3af] mt-1">
-                  Click any certificate to view original photo, details &amp; zoom
+                  {isOwnerMode
+                    ? 'Click any certificate to view original photo, upload files or edit details'
+                    : 'Verified academic honors, national science competitions, and institutional leadership credentials'}
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
-                <input
-                  type="file"
-                  ref={batchFileInputRef}
-                  multiple
-                  accept="image/*"
-                  onChange={handleBatchPhotoUpload}
-                  className="hidden"
-                />
-                <button
-                  onClick={() => batchFileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1c202a] hover:bg-[#262b37] text-white border border-[#262b37] text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
-                  title="Upload original photo files of your certificates as-is"
-                >
-                  <Upload className="w-3.5 h-3.5 text-[#ea580c]" />
-                  <span>Upload Photos As-Is</span>
-                </button>
-                <button
-                  onClick={() => setShowAddCustomAwardModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#ea580c] hover:bg-[#c2410c] text-white text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer shadow-md"
-                  title="Add another certificate or award on your own"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Certificate</span>
-                </button>
-              </div>
+              {isOwnerMode && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <input
+                    type="file"
+                    ref={batchFileInputRef}
+                    multiple
+                    accept="image/*"
+                    onChange={handleBatchPhotoUpload}
+                    className="hidden"
+                  />
+                  <button
+                    onClick={() => batchFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1c202a] hover:bg-[#262b37] text-white border border-[#262b37] text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
+                    title="Upload original photo files of your certificates as-is"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-[#ea580c]" />
+                    <span>Upload Photos As-Is</span>
+                  </button>
+                  <button
+                    onClick={() => setShowAddCustomAwardModal(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#ea580c] hover:bg-[#c2410c] text-white text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer shadow-md"
+                    title="Add another certificate or award on your own"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Certificate</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -674,7 +781,7 @@ export default function App() {
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
                         </div>
-                      ) : (
+                      ) : isOwnerMode ? (
                         <div className="w-full h-full flex flex-col items-center justify-center text-center p-3 rounded-lg bg-[#14171e] border border-dashed border-[#262b37] group-hover:border-[#ea580c]/50 transition-colors">
                           <div className="w-9 h-9 rounded-xl bg-[#ea580c]/10 text-[#ea580c] flex items-center justify-center mb-1.5">
                             <Upload className="w-4 h-4" />
@@ -682,12 +789,20 @@ export default function App() {
                           <span className="text-xs font-semibold text-white">Add Certificate Photo</span>
                           <span className="text-[10px] text-[#9ca3af] mt-0.5">Click to upload photo as-is</span>
                         </div>
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center text-center p-3 rounded-lg bg-gradient-to-b from-[#181c25] to-[#101217] border border-[#262b37] group-hover:border-[#ea580c]/50 transition-colors">
+                          <div className="w-9 h-9 rounded-xl bg-[#ea580c]/10 text-[#ea580c] flex items-center justify-center mb-1.5 border border-[#ea580c]/25">
+                            <Award className="w-4 h-4" />
+                          </div>
+                          <span className="text-xs font-semibold text-white line-clamp-1">{award.tag}</span>
+                          <span className="text-[10px] text-[#9ca3af] mt-0.5 font-mono">{primaryCert?.date || 'Verified Honor'}</span>
+                        </div>
                       )}
 
                       {/* Hover action overlay */}
                       <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-[2px] flex items-center justify-center p-2">
                         <span className="px-3 py-1.5 rounded-lg bg-[#ea580c] text-white font-condensed font-bold uppercase text-xs tracking-wider shadow-md flex items-center gap-1.5">
-                          <span>{certPhoto ? 'View Full Photo' : 'Upload Photo'}</span>
+                          <span>{certPhoto ? 'View Certificate' : isOwnerMode ? 'Upload Photo' : 'View Credential'}</span>
                           <ArrowUpRight className="w-3.5 h-3.5" />
                         </span>
                       </div>
@@ -705,10 +820,10 @@ export default function App() {
                         <span className="text-[10px] font-bold uppercase tracking-wider text-[#ea580c] px-2 py-0.5 rounded bg-[#ea580c]/10 border border-[#ea580c]/20 inline-block">
                           {award.tag}
                         </span>
-                        {isCustom && (
+                        {isCustom && isOwnerMode && (
                           <button
                             onClick={(e) => handleDeleteCustomAward(award.id, e)}
-                            className="p-1 text-[#9ca3af] hover:text-red-400 transition-colors"
+                            className="p-1 text-[#9ca3af] hover:text-red-400 transition-colors cursor-pointer"
                             title="Delete custom certificate"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -730,15 +845,15 @@ export default function App() {
                     {certPhoto ? (
                       <span className="flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
                         <Check className="w-3.5 h-3.5" />
-                        Photo Added
+                        Verified Photo
                       </span>
                     ) : (
                       <span className="text-[11px] text-[#9ca3af] font-mono">
-                        No photo yet
+                        {isOwnerMode ? 'No photo yet' : 'Verified Distinction'}
                       </span>
                     )}
                     <span className="text-[#ea580c] flex items-center gap-0.5 font-semibold text-[11px] uppercase tracking-wider group-hover:translate-x-0.5 transition-transform">
-                      <span>{certPhoto ? 'View' : 'Add Photo'}</span>
+                      <span>{certPhoto ? 'View' : isOwnerMode ? 'Add Photo' : 'Inspect'}</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
@@ -962,6 +1077,20 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-6">
+            <button
+              onClick={() => {
+                if (isOwnerMode) {
+                  handleExitOwnerMode();
+                } else {
+                  setShowOwnerLoginModal(true);
+                }
+              }}
+              className="text-[#6b7280] hover:text-[#ea580c] transition-colors flex items-center gap-1.5 font-mono text-[11px] cursor-pointer"
+              title="Site Owner Access"
+            >
+              <Lock className="w-3 h-3 text-[#ea580c]" />
+              <span>{isOwnerMode ? 'Lock Site' : 'Owner Access'}</span>
+            </button>
             <a
               href={PERSONAL_INFO.linkedinUrl}
               target="_blank"
@@ -988,6 +1117,7 @@ export default function App() {
           project={selectedProject}
           onClose={() => setSelectedProject(null)}
           onProjectUpdated={loadProjectsData}
+          isOwnerMode={isOwnerMode}
         />
       )}
 
@@ -995,11 +1125,12 @@ export default function App() {
         <CertificateModal
           award={selectedAward}
           onClose={() => setSelectedAward(null)}
+          isOwnerMode={isOwnerMode}
         />
       )}
 
-      {/* Add Custom Certificate Modal (Allowing user to add certificates on their own) */}
-      {showAddCustomAwardModal && (
+      {/* Add Custom Certificate Modal (Only in Owner Mode) */}
+      {showAddCustomAwardModal && isOwnerMode && (
         <div
           className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fade-in"
           onClick={() => setShowAddCustomAwardModal(false)}
@@ -1161,6 +1292,84 @@ export default function App() {
                 Save Certificate
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Owner Access Login Modal */}
+      {showOwnerLoginModal && (
+        <div
+          className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in"
+          onClick={() => setShowOwnerLoginModal(false)}
+        >
+          <div
+            className="w-full max-w-md bg-[#161920] border border-[#262b37] rounded-2xl p-6 space-y-5 text-[#e5e7eb] shadow-2xl relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#262b37] pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#ea580c]/15 text-[#ea580c] flex items-center justify-center border border-[#ea580c]/30">
+                  <Lock className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="font-condensed text-lg font-bold uppercase text-white">
+                    Owner Access
+                  </h4>
+                  <p className="text-[11px] text-[#9ca3af]">Enter passcode to unlock editing and upload tools</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowOwnerLoginModal(false)}
+                className="text-[#9ca3af] hover:text-white p-1 rounded-lg hover:bg-[#262b37] transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUnlockOwnerMode} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-mono uppercase text-[#9ca3af]">
+                  Passcode
+                </label>
+                <div className="relative">
+                  <input
+                    type="password"
+                    autoFocus
+                    placeholder="Enter owner passcode"
+                    value={ownerPasscodeInput}
+                    onChange={(e) => {
+                      setOwnerPasscodeInput(e.target.value);
+                      setOwnerPasscodeError(null);
+                    }}
+                    className="w-full px-4 py-2.5 rounded-xl bg-[#12141a] border border-[#262b37] text-white focus:outline-none focus:border-[#ea580c] text-sm tracking-wider"
+                  />
+                </div>
+                {ownerPasscodeError ? (
+                  <p className="text-xs text-red-400 font-mono mt-1">{ownerPasscodeError}</p>
+                ) : (
+                  <p className="text-[11px] text-[#6b7280] font-mono mt-1">
+                    Passcode for portfolio owner: <code className="text-[#ea580c]">adyaan2026</code>
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#262b37]">
+                <button
+                  type="button"
+                  onClick={() => setShowOwnerLoginModal(false)}
+                  className="px-4 py-2 rounded-xl bg-[#1c202a] text-[#9ca3af] hover:text-white text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-[#ea580c] hover:bg-[#c2410c] text-white text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer shadow-md flex items-center gap-1.5"
+                >
+                  <Key className="w-3.5 h-3.5" />
+                  <span>Unlock Editor</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

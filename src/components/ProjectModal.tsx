@@ -37,9 +37,15 @@ interface ProjectModalProps {
   project: ProjectItem | null;
   onClose: () => void;
   onProjectUpdated?: () => void;
+  isOwnerMode?: boolean;
 }
 
-export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose, onProjectUpdated }) => {
+export const ProjectModal: React.FC<ProjectModalProps> = ({
+  project,
+  onClose,
+  onProjectUpdated,
+  isOwnerMode = false,
+}) => {
   if (!project) return null;
 
   const isGreen = project.theme === 'green';
@@ -156,7 +162,11 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose, on
   const activeComponents = customDetails?.components ?? project.components;
   const activeUseCases = customDetails?.useCases ?? project.useCases;
 
-  const uploadedPhotos = mediaList.filter((m) => m.type === 'photo');
+  const uploadedPhotos = mediaList
+    .filter((m) => m.type === 'photo')
+    .filter((m) => {
+      return !/block|circuit\s*diagram/i.test(m.title + ' ' + (m.caption || '')) && m.id !== 'aqi-build';
+    });
   const uploadedDocs = mediaList.filter((m) => m.type === 'document');
 
   // Handle saving customized project details
@@ -330,7 +340,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose, on
                 >
                   {project.type}
                 </span>
-                {customDetails && (
+                {customDetails && isOwnerMode && (
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400">
                     Customized
                   </span>
@@ -353,18 +363,20 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose, on
             </div>
 
             <div className="flex items-center gap-2 ml-3 shrink-0">
-              <button
-                onClick={() => setIsEditing(!isEditing)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
-                  isEditing
-                    ? 'bg-amber-500 text-black border-amber-400'
-                    : 'bg-[#262b37] hover:bg-[#374151] text-white border-[#262b37]'
-                }`}
-                title="Edit project text, components, and use cases"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{isEditing ? 'Editing...' : 'Edit Details'}</span>
-              </button>
+              {isOwnerMode && (
+                <button
+                  onClick={() => setIsEditing(!isEditing)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                    isEditing
+                      ? 'bg-amber-500 text-black border-amber-400'
+                      : 'bg-[#262b37] hover:bg-[#374151] text-white border-[#262b37]'
+                  }`}
+                  title="Edit project text, components, and use cases"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">{isEditing ? 'Editing...' : 'Edit Details'}</span>
+                </button>
+              )}
               <button
                 onClick={onClose}
                 className="p-2 rounded-lg text-[#9ca3af] hover:text-white hover:bg-[#262b37] transition-colors cursor-pointer"
@@ -388,7 +400,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose, on
           <div className="p-5 sm:p-8 overflow-y-auto space-y-8 max-h-[76vh]">
             
             {/* EDIT MODE PANEL */}
-            {isEditing && (
+            {isEditing && isOwnerMode && (
               <div className="p-5 rounded-2xl bg-[#12141a] border-2 border-amber-500/40 space-y-5 shadow-xl animate-fade-in">
                 <div className="flex items-center justify-between border-b border-[#262b37] pb-3">
                   <div className="flex items-center gap-2">
@@ -655,103 +667,111 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose, on
             </div>
 
             {/* ================= PROJECT PHOTOS SECTION ================= */}
-            <div className="space-y-4 pt-2 border-t border-[#262b37]">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div>
-                  <h3 className={`font-condensed text-lg uppercase tracking-wider font-bold ${headingAccent} flex items-center gap-2`}>
-                    <ImageIcon className="w-4 h-4" />
-                    <span>Project Photos &amp; Visuals</span>
-                  </h3>
-                  <p className="text-xs text-[#9ca3af]">
-                    Upload photos of your build, schematics, or exhibition presentations as-is.
-                  </p>
+            {(uploadedPhotos.length > 0 || isOwnerMode) && (
+              <div className="space-y-4 pt-2 border-t border-[#262b37]">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div>
+                    <h3 className={`font-condensed text-lg uppercase tracking-wider font-bold ${headingAccent} flex items-center gap-2`}>
+                      <ImageIcon className="w-4 h-4" />
+                      <span>Project Photos &amp; Visuals</span>
+                    </h3>
+                    <p className="text-xs text-[#9ca3af]">
+                      {isOwnerMode
+                        ? 'Upload photos of your build, schematics, or exhibition presentations as-is.'
+                        : 'Photographs, build prototypes, and exhibition presentations.'}
+                    </p>
+                  </div>
+
+                  {isOwnerMode && (
+                    <button
+                      onClick={() => setShowAddPhotoModal(true)}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl ${buttonAccent} text-xs font-semibold uppercase tracking-wider transition-all shadow-md cursor-pointer`}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Photo</span>
+                    </button>
+                  )}
                 </div>
 
-                <button
-                  onClick={() => setShowAddPhotoModal(true)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl ${buttonAccent} text-xs font-semibold uppercase tracking-wider transition-all shadow-md cursor-pointer`}
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Photo</span>
-                </button>
-              </div>
-
-              {/* Uploaded User Photos */}
-              {uploadedPhotos.length > 0 && (
-                <div className="space-y-3">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#9ca3af]">
-                    Attached Photos ({uploadedPhotos.length}):
-                  </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {uploadedPhotos.map((photo) => (
-                      <div
-                        key={photo.id}
-                        className="bg-[#12141a] border border-[#262b37] hover:border-[#ea580c]/50 rounded-xl overflow-hidden group flex flex-col justify-between transition-colors shadow-sm"
-                      >
+                {/* Uploaded User Photos */}
+                {uploadedPhotos.length > 0 && (
+                  <div className="space-y-3">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#9ca3af]">
+                      Attached Photos ({uploadedPhotos.length}):
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {uploadedPhotos.map((photo) => (
                         <div
-                          className="relative aspect-[4/3] bg-black cursor-pointer overflow-hidden flex items-center justify-center"
-                          onClick={() => setFullscreenPhoto({ url: photo.dataUrl || '', title: photo.title, caption: photo.caption })}
+                          key={photo.id}
+                          className="bg-[#12141a] border border-[#262b37] hover:border-[#ea580c]/50 rounded-xl overflow-hidden group flex flex-col justify-between transition-colors shadow-sm"
                         >
-                          <img
-                            src={photo.dataUrl}
-                            alt={photo.title}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          />
-                          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 backdrop-blur-[2px]">
-                            <span className="px-2.5 py-1 rounded bg-[#ea580c] text-white text-[11px] font-bold uppercase tracking-wider flex items-center gap-1 shadow">
-                              <ZoomIn className="w-3.5 h-3.5" /> View Photo
+                          <div
+                            className="relative aspect-[4/3] bg-black cursor-pointer overflow-hidden flex items-center justify-center"
+                            onClick={() => setFullscreenPhoto({ url: photo.dataUrl || '', title: photo.title, caption: photo.caption })}
+                          >
+                            <img
+                              src={photo.dataUrl}
+                              alt={photo.title}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 backdrop-blur-[2px]">
+                              <span className="px-2.5 py-1 rounded bg-[#ea580c] text-white text-[11px] font-bold uppercase tracking-wider flex items-center gap-1 shadow">
+                                <ZoomIn className="w-3.5 h-3.5" /> View Photo
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="p-3 space-y-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <h5 className="font-condensed text-sm font-bold uppercase text-white truncate">
+                                {photo.title}
+                              </h5>
+                              {isOwnerMode && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeleteMedia(photo.id);
+                                  }}
+                                  className="text-[#9ca3af] hover:text-red-400 p-1 rounded transition-colors cursor-pointer"
+                                  title="Delete photo"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                            {photo.caption && (
+                              <p className="text-[11px] text-[#9ca3af] line-clamp-2">
+                                {photo.caption}
+                              </p>
+                            )}
+                            <span className="text-[10px] font-mono text-[#6b7280] block pt-1">
+                              Added {photo.createdAt}
                             </span>
                           </div>
                         </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
-                        <div className="p-3 space-y-1">
-                          <div className="flex items-start justify-between gap-2">
-                            <h5 className="font-condensed text-sm font-bold uppercase text-white truncate">
-                              {photo.title}
-                            </h5>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDeleteMedia(photo.id);
-                              }}
-                              className="text-[#9ca3af] hover:text-red-400 p-1 rounded transition-colors cursor-pointer"
-                              title="Delete photo"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                          {photo.caption && (
-                            <p className="text-[11px] text-[#9ca3af] line-clamp-2">
-                              {photo.caption}
-                            </p>
-                          )}
-                          <span className="text-[10px] font-mono text-[#6b7280] block pt-1">
-                            Added {photo.createdAt}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
+                {uploadedPhotos.length === 0 && isOwnerMode && (
+                  <div
+                    onClick={() => setShowAddPhotoModal(true)}
+                    className="p-8 rounded-xl bg-[#12141a] border border-dashed border-[#262b37] hover:border-[#ea580c]/50 text-center space-y-2 cursor-pointer transition-colors"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-[#1c202a] text-[#ea580c] flex items-center justify-center mx-auto">
+                      <ImageIcon className="w-5 h-5" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <h5 className="text-xs font-semibold text-white">No photos attached yet</h5>
+                      <p className="text-[11px] text-[#9ca3af]">
+                        Click &quot;Add Photo&quot; above to upload photos of this project as-is.
+                      </p>
+                    </div>
                   </div>
-                </div>
-              )}
-
-              {uploadedPhotos.length === 0 && (
-                <div
-                  onClick={() => setShowAddPhotoModal(true)}
-                  className="p-8 rounded-xl bg-[#12141a] border border-dashed border-[#262b37] hover:border-[#ea580c]/50 text-center space-y-2 cursor-pointer transition-colors"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-[#1c202a] text-[#ea580c] flex items-center justify-center mx-auto">
-                    <ImageIcon className="w-5 h-5" />
-                  </div>
-                  <div className="space-y-0.5">
-                    <h5 className="text-xs font-semibold text-white">No photos attached yet</h5>
-                    <p className="text-[11px] text-[#9ca3af]">
-                      Click &quot;Add Photo&quot; above to upload photos of this project as-is.
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            )}
 
             {/* ================= PROJECT DOCUMENTS SECTION ================= */}
             <div className="space-y-4 pt-2 border-t border-[#262b37]">
@@ -762,17 +782,21 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose, on
                     <span>Project Documents &amp; Papers</span>
                   </h3>
                   <p className="text-xs text-[#9ca3af]">
-                    Attach PDFs, research papers, circuit schematics, or links (Google Drive, GitHub).
+                    {isOwnerMode
+                      ? 'Attach PDFs, research papers, circuit schematics, or links (Google Drive, GitHub).'
+                      : 'Technical publications, schematics, and documentation.'}
                   </p>
                 </div>
 
-                <button
-                  onClick={() => setShowAddDocModal(true)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl ${buttonAccent} text-xs font-semibold uppercase tracking-wider transition-all shadow-md cursor-pointer`}
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Document</span>
-                </button>
+                {isOwnerMode && (
+                  <button
+                    onClick={() => setShowAddDocModal(true)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl ${buttonAccent} text-xs font-semibold uppercase tracking-wider transition-all shadow-md cursor-pointer`}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Document</span>
+                  </button>
+                )}
               </div>
 
               {uploadedDocs.length > 0 ? (
@@ -829,29 +853,43 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose, on
                           </a>
                         ) : null}
 
-                        <button
-                          onClick={() => handleDeleteMedia(doc.id)}
-                          className="p-2 rounded-lg hover:bg-red-500/15 text-[#9ca3af] hover:text-red-400 transition-colors cursor-pointer"
-                          title="Delete document"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {isOwnerMode && (
+                          <button
+                            onClick={() => handleDeleteMedia(doc.id)}
+                            className="p-2 rounded-lg hover:bg-red-500/15 text-[#9ca3af] hover:text-red-400 transition-colors cursor-pointer"
+                            title="Delete document"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="p-6 rounded-xl bg-[#12141a] border border-dashed border-[#262b37] text-center space-y-2">
-                  <div className="w-10 h-10 rounded-xl bg-[#1c202a] text-[#9ca3af] flex items-center justify-center mx-auto">
-                    <FileText className="w-5 h-5" />
+                isOwnerMode ? (
+                  <div className="p-6 rounded-xl bg-[#12141a] border border-dashed border-[#262b37] text-center space-y-2">
+                    <div className="w-10 h-10 rounded-xl bg-[#1c202a] text-[#9ca3af] flex items-center justify-center mx-auto">
+                      <FileText className="w-5 h-5" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <h5 className="text-xs font-semibold text-white">No documents attached yet</h5>
+                      <p className="text-[11px] text-[#9ca3af]">
+                        Click &quot;Add Document&quot; above to upload project documentation, research papers, or external links.
+                      </p>
+                    </div>
                   </div>
-                  <div className="space-y-0.5">
-                    <h5 className="text-xs font-semibold text-white">No documents attached yet</h5>
+                ) : (
+                  <div className="p-6 rounded-xl bg-[#12141a] border border-[#262b37] text-center space-y-1.5">
+                    <div className="w-9 h-9 rounded-xl bg-[#1c202a] text-blue-400 flex items-center justify-center mx-auto">
+                      <FileText className="w-4 h-4" />
+                    </div>
+                    <h5 className="text-xs font-semibold text-white">Project Records</h5>
                     <p className="text-[11px] text-[#9ca3af]">
-                      Click &quot;Add Document&quot; above to upload project documentation, research papers, or external links.
+                      Detailed research documentation, source code, and competition papers available upon academic inquiry.
                     </p>
                   </div>
-                </div>
+                )
               )}
             </div>
 
@@ -873,7 +911,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose, on
       </div>
 
       {/* ================= ADD PHOTO SUB-MODAL ================= */}
-      {showAddPhotoModal && (
+      {showAddPhotoModal && isOwnerMode && (
         <div
           className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fade-in"
           onClick={() => setShowAddPhotoModal(false)}
@@ -990,7 +1028,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose, on
       )}
 
       {/* ================= ADD DOCUMENT SUB-MODAL ================= */}
-      {showAddDocModal && (
+      {showAddDocModal && isOwnerMode && (
         <div
           className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fade-in"
           onClick={() => setShowAddDocModal(false)}

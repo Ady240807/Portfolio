@@ -181,9 +181,7 @@ export const PROJECTS_LIST: ProjectItem[] = [
       'Roadside pollution alert points',
       'Public environmental data display',
     ],
-    photos: [
-      { id: 'aqi-build', title: 'Photo of the Build', caption: 'Assembled breadboard & chassis with LCD display and DC pump' },
-    ],
+    photos: [],
   },
   {
     id: 'eco-pots',

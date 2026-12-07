@@ -125,6 +125,56 @@ export async function removeCertPhotoFromDB(certKey: string): Promise<void> {
 
 // ===================== PROJECT MEDIA (PHOTOS & DOCUMENTS) =====================
 
+export async function purgeLegacyDiagramPhotos(): Promise<void> {
+  try {
+    const migratedKey = 'adyaan_portfolio_migrated_diagrams_v2';
+    if (typeof window !== 'undefined' && localStorage.getItem(migratedKey)) {
+      return;
+    }
+    // 1. Clean legacy block and circuit diagram photos from localStorage
+    const local = localStorage.getItem('adyaan_project_media_aqi-system');
+    if (local) {
+      try {
+        const items: StoredProjectMedia[] = JSON.parse(local);
+        const filtered = items.filter(
+          (m) =>
+            !/block|circuit\s*diagram/i.test(m.title + ' ' + (m.caption || '')) &&
+            m.id !== 'aqi-build'
+        );
+        localStorage.setItem('adyaan_project_media_aqi-system', JSON.stringify(filtered));
+      } catch {}
+    }
+
+    // 2. Clean legacy block and circuit diagram photos from IndexedDB
+    const db = await openDB();
+    const tx = db.transaction('project_media', 'readwrite');
+    const store = tx.objectStore('project_media');
+    const index = store.index('projectId');
+    const req = index.getAll('aqi-system');
+    req.onsuccess = () => {
+      const items: StoredProjectMedia[] = req.result || [];
+      items.forEach((item) => {
+        if (
+          /block|circuit\s*diagram/i.test(item.title + ' ' + (item.caption || '')) ||
+          item.id === 'aqi-build'
+        ) {
+          store.delete(item.id);
+        }
+      });
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(migratedKey, 'true');
+      }
+    };
+  } catch (e) {
+    console.warn('Diagram purge error:', e);
+  }
+}
+
+// Run legacy diagram cleanup once
+if (typeof window !== 'undefined') {
+  purgeLegacyDiagramPhotos();
+}
+
 export async function getProjectMediaFromDB(projectId: string): Promise<StoredProjectMedia[]> {
   try {
     const db = await openDB();
@@ -133,15 +183,35 @@ export async function getProjectMediaFromDB(projectId: string): Promise<StoredPr
       const store = tx.objectStore('project_media');
       const index = store.index('projectId');
       const req = index.getAll(projectId);
-      req.onsuccess = () => resolve(req.result || []);
+      req.onsuccess = () => {
+        let items: StoredProjectMedia[] = req.result || [];
+        items = items.filter(
+          (m) =>
+            !/block|circuit\s*diagram/i.test(m.title + ' ' + (m.caption || '')) &&
+            m.id !== 'aqi-build'
+        );
+        resolve(items);
+      };
       req.onerror = () => {
         const local = localStorage.getItem(`adyaan_project_media_${projectId}`);
-        resolve(local ? JSON.parse(local) : []);
+        let items: StoredProjectMedia[] = local ? JSON.parse(local) : [];
+        items = items.filter(
+          (m) =>
+            !/block|circuit\s*diagram/i.test(m.title + ' ' + (m.caption || '')) &&
+            m.id !== 'aqi-build'
+        );
+        resolve(items);
       };
     });
   } catch {
     const local = localStorage.getItem(`adyaan_project_media_${projectId}`);
-    return local ? JSON.parse(local) : [];
+    let items: StoredProjectMedia[] = local ? JSON.parse(local) : [];
+    items = items.filter(
+      (m) =>
+        !/block|circuit\s*diagram/i.test(m.title + ' ' + (m.caption || '')) &&
+        m.id !== 'aqi-build'
+    );
+    return items;
   }
 }
 
